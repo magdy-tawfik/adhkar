@@ -9,48 +9,74 @@ shot() { adb exec-out screencap -p > "shots/$1.png"; }
 adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-adb shell getprop ro.build.version.sdk > shots/android-version.txt
-adb shell wm size >> shots/android-version.txt
-adb shell wm density >> shots/android-version.txt
+adb shell getprop ro.build.version.sdk > shots/device.txt
+adb shell wm size >> shots/device.txt
+adb shell wm density >> shots/device.txt
 
 APK=$(ls apk/*.apk | head -1)
 adb install -r "$APK"
 adb shell pm list packages | grep -i adhkar
 
 adb shell am start -n $PKG/.MainActivity
-sleep 8
+sleep 20
+shot 00_warmup
+
+# real screen size from the PNG header (wm size can lie on some AVDs)
+read -r W H < <(python3 - <<'PY'
+import struct
+with open('shots/00_warmup.png', 'rb') as f:
+    head = f.read(33)
+w, h = struct.unpack('>II', head[16:24])
+print(w, h)
+PY
+)
+echo "screen ${W}x${H}" >> shots/device.txt
+tap() { adb shell input tap "$1" "$2"; }
+fx() { python3 -c "print(int($W*$1))"; }
+fy() { python3 -c "print(int($H*$1))"; }
+
+CARD_Y=0.52
+COUNT_X=0.16
+THEME_X=0.16
+THEME_Y=0.085
+TAB_EVE_X=0.30
+TAB_Y=0.395
+
 shot 01_morning
-adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' >> shots/android-version.txt
 
-# scroll down the list
-adb shell input swipe 540 1700 540 800 350
+# complete the first dhikr (repeat = 1) -> done state
+tap "$(fx $COUNT_X)" "$(fy $CARD_Y)"
 sleep 2
-adb shell input swipe 540 1700 540 900 350
-sleep 3
-shot 02_list_scrolled
+shot 02_counted
 
-# open the details sheet of whatever card is in the middle of the screen
-adb shell input tap 760 1150
+# open the details sheet
+tap "$(fx 0.55)" "$(fy $CARD_Y)"
 sleep 3
 shot 03_details
+adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus >> shots/device.txt
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 
 # dark mode
-adb shell input tap 130 200
+tap "$(fx $THEME_X)" "$(fy $THEME_Y)"
 sleep 3
 shot 04_dark
-adb shell input tap 130 200
+tap "$(fx $THEME_X)" "$(fy $THEME_Y)"
 sleep 2
 
-# evening tab (left half of the tab strip)
-adb shell input swipe 540 700 540 1800 300
-sleep 2
-adb shell input tap 300 620
+# evening tab
+tap "$(fx $TAB_EVE_X)" "$(fy $TAB_Y)"
 sleep 3
 shot 05_evening
 
+# scrolled list
+adb shell input swipe "$(fx 0.5)" "$(fy 0.8)" "$(fx 0.5)" "$(fy 0.35)" 350
+sleep 2
+adb shell input swipe "$(fx 0.5)" "$(fy 0.8)" "$(fx 0.5)" "$(fy 0.4)" 350
+sleep 3
+shot 06_scrolled
+
 adb shell input keyevent KEYCODE_HOME
-adb logcat -d -v brief | tail -200 > shots/logcat.txt
+adb logcat -d -v brief | tail -300 > shots/logcat.txt
 adb shell dumpsys package $PKG | head -30 > shots/package.txt
 ls -l shots

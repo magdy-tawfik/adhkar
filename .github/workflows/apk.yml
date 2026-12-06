@@ -28,7 +28,6 @@ jobs:
 
       - name: Build signed APK
         run: |
-          VERSION="$(grep -m1 'versionName' -r . >/dev/null 2>&1 || true)"
           ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" ./build.sh "1.0.${{ github.run_number }}" "${{ github.run_number }}"
 
       - name: Upload APK
