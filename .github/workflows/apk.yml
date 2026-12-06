@@ -30,6 +30,9 @@ jobs:
         run: |
           ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" ./build.sh "1.0.${{ github.run_number }}" "${{ github.run_number }}"
 
+      - name: Name the APK for a stable link
+        run: cp "$(ls dist/*.apk | head -1)" dist/adhkar.apk && ls -l dist
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -41,9 +44,9 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-${{ github.run_number }}
-          name: أذكار 1.0.${{ github.run_number }}
-          files: dist/*.apk
+          tag_name: latest
+          name: أذكار — آخر إصدار (1.0.${{ github.run_number }})
+          files: dist/adhkar.apk
           body: |
             بناء تلقائي من آخر تعديل على `main`.
             ملف التثبيت: `adhkar-1.0.${{ github.run_number }}.apk`

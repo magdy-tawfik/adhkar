@@ -21,7 +21,7 @@ adb shell am start -n $PKG/.MainActivity
 sleep 20
 shot 00_warmup
 
-# real screen size from the PNG header (wm size can lie on some AVDs)
+# real screen size from the PNG header
 read -r W H < <(python3 - <<'PY'
 import struct
 with open('shots/00_warmup.png', 'rb') as f:
@@ -35,24 +35,30 @@ tap() { adb shell input tap "$1" "$2"; }
 fx() { python3 -c "print(int($W*$1))"; }
 fy() { python3 -c "print(int($H*$1))"; }
 
-CARD_Y=0.52
+TABS_Y=0.395
+MORNING_X=0.75
+EVENING_X=0.30
+CARD_Y=0.55
 COUNT_X=0.16
-THEME_X=0.16
-THEME_Y=0.085
-TAB_EVE_X=0.30
-TAB_Y=0.395
+THEME_X=0.22
+THEME_Y=0.118
 
-shot 01_morning
+shot 01_first_launch
 
-# complete the first dhikr (repeat = 1) -> done state
+# morning wird
+tap "$(fx $MORNING_X)" "$(fy $TABS_Y)"
+sleep 3
+shot 02_morning
+
+# complete the first dhikr (repeat = 1) -> done state + progress
 tap "$(fx $COUNT_X)" "$(fy $CARD_Y)"
 sleep 2
-shot 02_counted
+shot 03_counted
 
-# open the details sheet
+# details sheet
 tap "$(fx 0.55)" "$(fy $CARD_Y)"
 sleep 3
-shot 03_details
+shot 04_details
 adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus >> shots/device.txt
 adb shell input keyevent KEYCODE_BACK
 sleep 2
@@ -60,21 +66,21 @@ sleep 2
 # dark mode
 tap "$(fx $THEME_X)" "$(fy $THEME_Y)"
 sleep 3
-shot 04_dark
+shot 05_dark
 tap "$(fx $THEME_X)" "$(fy $THEME_Y)"
 sleep 2
 
-# evening tab
-tap "$(fx $TAB_EVE_X)" "$(fy $TAB_Y)"
+# evening wird
+tap "$(fx $EVENING_X)" "$(fy $TABS_Y)"
 sleep 3
-shot 05_evening
+shot 06_evening
 
 # scrolled list
 adb shell input swipe "$(fx 0.5)" "$(fy 0.8)" "$(fx 0.5)" "$(fy 0.35)" 350
 sleep 2
 adb shell input swipe "$(fx 0.5)" "$(fy 0.8)" "$(fx 0.5)" "$(fy 0.4)" 350
 sleep 3
-shot 06_scrolled
+shot 07_scrolled
 
 adb shell input keyevent KEYCODE_HOME
 adb logcat -d -v brief | tail -300 > shots/logcat.txt
