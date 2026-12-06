@@ -37,6 +37,17 @@
     return null;
   }
   var AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  // Numbers joined with a word or slash are laid out as separate inline-flex
+  // items in RTL order, so the first number always sits on the right.
+  function nums() {
+    var out = '';
+    for (var i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      out += '<span' + (v === '/' || v === 'من' ? ' class="sep"' : '') + '>' + v + '</span>';
+    }
+    return '<span class="nums">' + out + '</span>';
+  }
+
   function ar(n) {
     return String(n).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; });
   }
@@ -209,17 +220,17 @@
     $('barFill').style.width = (pct * 100).toFixed(1) + '%';
     $('barFill').parentNode.classList.toggle('is-full', full);
     $('pctLabel').textContent = ar(Math.round(pct * 100)) + '٪';
-    $('doneCount').textContent = ar(done) + ' من ' + ar(total);
+    $('doneCount').innerHTML = nums(ar(done), 'من', ar(total));
     $('progressWord').textContent = state.tab === 'morning' ? 'أذكار الصباح' : 'أذكار المساء';
 
     var sub;
     if (full) sub = 'تمّ وِرد ' + (state.tab === 'morning' ? 'الصباح' : 'المساء') + ' — تقبّل الله منك';
     else if (done === 0) sub = 'ابدأ بذكر واحد، والباقي هيجي معاك';
-    else sub = 'فاضل ' + ar(total - done) + ' ذكر — كمّل وإنت في الطريق';
+    else sub = 'فاضل ' + nums(ar(total - done)) + ' ذكر — كمّل وإنت في الطريق';
     $('progressSub').textContent = sub;
 
-    $('cntM').textContent = ar(doneIn('morning')) + '/' + ar(DATA.morning.length);
-    $('cntE').textContent = ar(doneIn('evening')) + '/' + ar(DATA.evening.length);
+    $('cntM').innerHTML = nums(ar(doneIn('morning')), '/', ar(DATA.morning.length));
+    $('cntE').innerHTML = nums(ar(doneIn('evening')), '/', ar(DATA.evening.length));
   }
 
   function renderHeader() {
@@ -297,10 +308,10 @@
     if (!activeItem) return;
     var it = activeItem;
     $('shChip').innerHTML = ICON[it.type] + TYPE_LABEL[it.type];
-    $('shIdx').textContent = 'الذكر ' + ar(it.n) + ' من ' + ar(arr.length);
+    $('shIdx').innerHTML = 'الذكر ' + nums(ar(it.n), 'من', ar(arr.length));
     $('shText').textContent = it.text;
     $('shMeta').innerHTML = '<span class="chip gold">تُقال ' + repeatLabel(it.repeat) + '</span>' +
-      (it.repeat > 1 ? '<span class="chip">متبقي ' + ar(Math.max(0, it.repeat - countOf(it.id))) + '</span>' : '');
+      (it.repeat > 1 ? '<span class="chip">متبقي ' + nums(ar(Math.max(0, it.repeat - countOf(it.id)))) + '</span>' : '');
     var noteBox = $('shNote');
     if (it.note) { $('shNoteText').textContent = it.note; noteBox.classList.add('on'); }
     else noteBox.classList.remove('on');
@@ -319,7 +330,7 @@
     var rem = activeItem.repeat - countOf(activeItem.id);
     if (rem > 0) {
       btn.classList.remove('is-done');
-      btn.textContent = activeItem.repeat > 1 ? 'عدّ (متبقي ' + ar(rem) + ')' : 'تمّ الذكر';
+      btn.innerHTML = activeItem.repeat > 1 ? 'عدّ · متبقي ' + nums(ar(rem)) : 'تمّ الذكر';
     } else {
       btn.classList.add('is-done');
       btn.textContent = 'تم إكمال الذكر';
@@ -327,7 +338,7 @@
     var meta = $('shMeta');
     if (activeItem.repeat > 1 && meta) {
       var chips = meta.querySelectorAll('.chip');
-      if (chips.length > 1) chips[1].textContent = 'متبقي ' + ar(Math.max(0, rem));
+      if (chips.length > 1) chips[1].innerHTML = 'متبقي ' + nums(ar(Math.max(0, rem)));
     }
   }
 

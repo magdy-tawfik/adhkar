@@ -158,6 +158,11 @@ body{
   box-shadow:var(--shadow);
   transition:background .35s ease,border-color .35s ease;
 }
+.nums{
+  display:inline-flex;align-items:baseline;gap:.26em;
+  direction:rtl;unicode-bidi:isolate;white-space:nowrap;
+}
+.nums .sep{opacity:.5;font-weight:600;}
 .ring{position:relative;width:62px;height:62px;flex-shrink:0;}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg);}
 .ring circle{fill:none;stroke-width:6;}
