@@ -7,6 +7,12 @@ PKG=com.tawfik.adhkar
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 
 adb shell settings put system screen_off_timeout 1800000
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+sleep 20
+adb shell input keyevent KEYCODE_BACK || true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell getprop ro.build.version.sdk > shots/device.txt
@@ -18,7 +24,18 @@ adb install -r "$APK"
 adb shell pm list packages | grep -i adhkar
 
 adb shell am start -n $PKG/.MainActivity
-sleep 20
+wait_app() {
+  for i in $(seq 1 25); do
+    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; then
+      return 0
+    fi
+    adb shell input keyevent KEYCODE_BACK || true
+    sleep 2
+  done
+  return 1
+}
+wait_app
+sleep 12
 shot 00_warmup
 
 # real screen size from the PNG header
@@ -31,7 +48,9 @@ print(w, h)
 PY
 )
 echo "screen ${W}x${H}" >> shots/device.txt
-tap() { adb shell input tap "$1" "$2"; }
+tap() { adb shell input tap "$1" "$2"; sleep 1; }
+# a dialog can steal the next tap; re-assert our activity before each step
+ensure() { adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG" || wait_app; }
 fx() { python3 -c "print(int($W*$1))"; }
 fy() { python3 -c "print(int($H*$1))"; }
 
@@ -46,6 +65,7 @@ THEME_Y=0.118
 shot 01_first_launch
 
 # morning wird
+ensure
 tap "$(fx $MORNING_X)" "$(fy $TABS_Y)"
 sleep 3
 shot 02_morning
