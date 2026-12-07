@@ -109,6 +109,11 @@ public class MainActivity extends Activity {
             if (q.length() > 0) q.append('&');
             q.append("t=").append(theme == 1 ? "light" : "dark");
         }
+        int variant = intent.getIntExtra("variant", 0);
+        if (variant == 1 || variant == 2) {
+            if (q.length() > 0) q.append('&');
+            q.append("v=").append(variant == 1 ? "a" : "b");
+        }
         Uri data = intent.getData();
         String query = data == null ? null : data.getQuery();
         if (query != null && query.length() > 0) {

@@ -24,7 +24,7 @@ adb shell pm list packages | grep -i adhkar
 
 focused() { adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; }
 
-# launch [open-id] [tab 1=morning 2=evening] [theme 1=light 2=dark]
+# launch [open-id] [tab 1=morning 2=evening] [theme 1=light 2=dark] [variant 1=A 2=B]
 launch() {
   adb shell am force-stop $PKG
   sleep 1
@@ -32,80 +32,26 @@ launch() {
   if [ -n "$1" ]; then A="$A --es open $1"; fi
   if [ -n "$2" ]; then A="$A --ei tab $2"; fi
   if [ -n "$3" ]; then A="$A --ei theme $3"; fi
+  if [ -n "$4" ]; then A="$A --ei variant $4"; fi
   adb shell am start $A > /dev/null 2>&1 || true
   for i in $(seq 1 25); do
     if focused; then break; fi
     sleep 1
   done
-  sleep 6
+  sleep 7
 }
 
-back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
+# ---------- variant A: list + open card ----------
+launch "" 1 "" 1
+shot 01_a_list
+launch m7 1 "" 1
+shot 02_a_card
 
-# screen size in pixels
-read -r W H < <(adb shell wm size | sed 's/.*: //; s/x/ /')
-echo "screen ${W}x${H}" >> shots/device.txt
-fx() { python3 -c "print(int($W*$1))"; }
-fy() { python3 -c "print(int($H*$1))"; }
-
-# position of the open sheet's primary button, found from the live screen
-action_xy() { python3 ci/tapbtn.py 2>>shots/probe.log; }
-
-# ---------- 1. the list ----------
-launch "" 1
-shot 01_list
-
-# ---------- 2. an open card: text, virtue ----------
-launch m7 1
-shot 02_details
-
-# ---------- 3. counting inside the card ----------
-XY=$(action_xy)
-echo "action button at ${XY}"
-if [ -n "$XY" ]; then
-  adb shell input tap $XY; sleep 1
-  adb shell input tap $XY; sleep 2
-fi
-shot 03_counting
-if [ -n "$XY" ]; then
-  adb shell input tap $XY; sleep 1
-  adb shell input tap $XY; sleep 1
-fi
-back
-
-# ---------- 4. today's progress ----------
-count_dhikr() {
-  launch "$1" 1
-  local xy
-  xy=$(action_xy)
-  echo "counting $1 x$2 at ${xy}"
-  if [ -n "$xy" ]; then
-    for i in $(seq 1 $2); do adb shell input tap $xy; sleep 0.9; done
-  fi
-  sleep 1
-  back
-}
-count_dhikr m1 1
-count_dhikr m3 3
-count_dhikr m5 1
-count_dhikr m6 1
-launch "" 1
-shot 04_progress
-
-# ---------- 5. scrolled list ----------
-adb shell input swipe "$(fx 0.5)" "$(fy 0.75)" "$(fx 0.5)" "$(fy 0.3)" 350
-sleep 2
-adb shell input swipe "$(fx 0.5)" "$(fy 0.75)" "$(fx 0.5)" "$(fy 0.4)" 350
-sleep 3
-shot 05_scrolled
-
-# ---------- 6. dark mode ----------
-launch "" 1 2
-shot 06_dark
-
-# ---------- 7. evening adhkar ----------
-launch "" 2 1
-shot 07_evening
+# ---------- variant B: list + open card ----------
+launch "" 1 "" 2
+shot 03_b_list
+launch m7 1 "" 2
+shot 04_b_card
 
 adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus >> shots/device.txt
 adb shell input keyevent KEYCODE_HOME
