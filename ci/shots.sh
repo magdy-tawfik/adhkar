@@ -12,7 +12,6 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 sleep 20
-adb shell input keyevent KEYCODE_BACK || true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell getprop ro.build.version.sdk > shots/device.txt
@@ -23,89 +22,86 @@ APK=$(ls apk/*.apk | head -1)
 adb install -r "$APK"
 adb shell pm list packages | grep -i adhkar
 
-launch() { adb shell am start -n $PKG/.MainActivity > /dev/null 2>&1 || true; }
 focused() { adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; }
 
-# never send BACK here: it can close the app while it is still starting
-wait_app() {
-  for i in $(seq 1 40); do
-    if focused; then return 0; fi
-    sleep 2
-    if [ "$i" -eq 15 ]; then launch; fi
+# start the app with an optional page query (?tab= ?t= ?open=)
+open_app() {
+  adb shell am force-stop $PKG
+  sleep 1
+  if [ -n "$1" ]; then
+    adb shell am start -n $PKG/.MainActivity -d "'adhkar://start?$1'" > /dev/null 2>&1 || true
+  else
+    adb shell am start -n $PKG/.MainActivity > /dev/null 2>&1 || true
+  fi
+  for i in $(seq 1 25); do
+    if focused; then break; fi
+    sleep 1
   done
-  return 1
+  sleep 7
 }
 
-launch
-wait_app
-sleep 10
-shot 00_warmup
+# position of the open sheet's primary button, found from the live screen
+action_xy() { python3 ci/tapbtn.py; }
 
-# real screen size from the PNG header
-read -r W H < <(python3 - <<'PY'
-import struct
-with open('shots/00_warmup.png', 'rb') as f:
-    head = f.read(33)
-w, h = struct.unpack('>II', head[16:24])
-print(w, h)
-PY
-)
-echo "screen ${W}x${H}" >> shots/device.txt
-tap() { adb shell input tap "$1" "$2"; sleep 1; }
-# a dialog can steal the next tap; re-assert our activity before each step
-ensure() { if ! focused; then launch; sleep 8; fi; }
-fx() { python3 -c "print(int($W*$1))"; }
-fy() { python3 -c "print(int($H*$1))"; }
+back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
 
-TABS_Y=0.395
-MORNING_X=0.75
-EVENING_X=0.30
-CARD_Y=0.55
-COUNT_X=0.16
-THEME_X=0.22
-THEME_Y=0.118
+# ---------- 1. the list ----------
+open_app
+shot 01_list
 
-shot 01_first_launch
+# ---------- 2. an open card (details + virtue) ----------
+open_app "open=m7"
+shot 02_details
 
-# morning wird
-ensure
-tap "$(fx $MORNING_X)" "$(fy $TABS_Y)"
-sleep 3
-shot 02_morning
+# ---------- 3. counting inside the card (السبحة) ----------
+XY=$(action_xy)
+echo "action button at ${XY}"
+if [ -n "$XY" ]; then
+  for i in 1 2 3; do adb shell input tap $XY; sleep 1; done
+  sleep 1
+  shot 03_counting
+  for i in 1 2 3 4; do adb shell input tap $XY; sleep 1; done
+  sleep 1
+fi
+back
 
-# complete the first dhikr (repeat = 1) -> done state + progress
-tap "$(fx $COUNT_X)" "$(fy $CARD_Y)"
+# ---------- 4. today's progress after a few adhkar ----------
+count_dhikr() {
+  open_app "open=$1"
+  local xy
+  xy=$(action_xy)
+  echo "counting $1 x$2 at ${xy}"
+  if [ -n "$xy" ]; then
+    for i in $(seq 1 $2); do adb shell input tap $xy; sleep 0.9; done
+  fi
+  sleep 1
+  back
+}
+count_dhikr m1 1
+count_dhikr m5 1
+count_dhikr m6 1
+count_dhikr m3 3
+count_dhikr m4 3
+open_app
+shot 04_progress
+
+# ---------- 5. a completed card with its check mark ----------
+adb shell input swipe 540 1700 540 700 320
 sleep 2
-shot 03_counted
+shot 05_scrolled
+adb shell input swipe 540 700 540 1700 320
+sleep 2
 
-# details sheet
-tap "$(fx 0.55)" "$(fy $CARD_Y)"
-sleep 3
-shot 04_details
+# ---------- 6. dark mode ----------
+open_app "t=dark"
+shot 06_dark
+
+# ---------- 7. evening adhkar ----------
+open_app "tab=evening&t=light"
+shot 07_evening
+
 adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus >> shots/device.txt
-adb shell input keyevent KEYCODE_BACK
-sleep 2
-
-# dark mode
-tap "$(fx $THEME_X)" "$(fy $THEME_Y)"
-sleep 3
-shot 05_dark
-tap "$(fx $THEME_X)" "$(fy $THEME_Y)"
-sleep 2
-
-# evening wird
-tap "$(fx $EVENING_X)" "$(fy $TABS_Y)"
-sleep 3
-shot 06_evening
-
-# scrolled list
-adb shell input swipe "$(fx 0.5)" "$(fy 0.8)" "$(fx 0.5)" "$(fy 0.35)" 350
-sleep 2
-adb shell input swipe "$(fx 0.5)" "$(fy 0.8)" "$(fx 0.5)" "$(fy 0.4)" 350
-sleep 3
-shot 07_scrolled
-
 adb shell input keyevent KEYCODE_HOME
-adb logcat -d -v brief | tail -300 > shots/logcat.txt
+adb logcat -d -v brief | tail -400 > shots/logcat.txt
 adb shell dumpsys package $PKG | head -30 > shots/package.txt
 ls -l shots

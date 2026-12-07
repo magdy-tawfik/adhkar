@@ -99,6 +99,10 @@
     } catch (e) {}
   }
 
+  function syncChrome() {
+    try { if (bridge && bridge.setTheme) bridge.setTheme(state.theme); } catch (e) {}
+  }
+
   /* ---------- dates ---------- */
   var AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
@@ -185,23 +189,15 @@
       var cur = Math.min(countOf(it.id), it.repeat);
       var done = cur >= it.repeat;
       var remaining = it.repeat - cur;
-      var prog = it.repeat === 1 ? (done ? 1 : 0) : cur / it.repeat;
-      var off = CARD_C * (1 - prog);
-      html += '<article class="card' + (done ? ' is-done' : '') + '" data-id="' + it.id + '"' +
-        ' style="animation-delay:' + Math.min(i * 26, 320) + 'ms">' +
+      html += '<article class="card' + (done ? ' is-done' : '') + '" data-id="' + it.id + '">' +
         '<div class="card-body">' +
         '<p class="zikr-text">' + it.text + '</p>' +
         '<div class="card-meta">' +
-        '<span class="chip">' + ICON[it.type] + TYPE_LABEL[it.type] + '</span>' +
-        '<span class="chip gold">×' + ar(it.repeat) + '</span>' +
-        (done ? '<span class="done-tag">' + CHECK + 'تم</span>' : '<span class="more">التفاصيل' + CHEV + '</span>') +
+        '<span class="badge">' + repeatLabel(it.repeat) + '</span>' +
+        (done ? '<span class="done-tag">' + CHECK + 'تم</span>' : '<span class="hint">اضغط للتفاصيل</span>') +
         '</div></div>' +
-        '<button class="count" data-count="' + it.id + '" aria-label="عدّ الذكر">' +
-        '<svg class="track" viewBox="0 0 66 66"><circle class="t-bg" cx="33" cy="33" r="30"/>' +
-        '<circle class="t-arc" cx="33" cy="33" r="30" style="stroke-dashoffset:' + off + '"/></svg>' +
-        '<span class="t-fill"></span>' +
-        '<span class="num">' + ar(remaining) + '</span>' +
-        '<span class="check">' + CHECK + '</span>' +
+        '<button class="count-btn" data-count="' + it.id + '" aria-label="عدّ الذكر">' +
+        (done ? CHECK : '<span class="num">' + ar(remaining) + '</span>') +
         '</button></article>';
     }
     listEl.innerHTML = html;
@@ -213,38 +209,19 @@
     var done = doneIn(state.tab);
     var total = arr.length;
     var pct = total ? done / total : 0;
-    var full = done === total;
 
-    $('ringArc').style.strokeDashoffset = RING_C * (1 - pct);
-    $('ring').classList.toggle('is-full', full);
-    $('barFill').style.width = (pct * 100).toFixed(1) + '%';
-    $('barFill').parentNode.classList.toggle('is-full', full);
-    $('pctLabel').textContent = ar(Math.round(pct * 100)) + '٪';
-    $('doneCount').innerHTML = nums(ar(done), 'من', ar(total));
-    $('progressWord').textContent = state.tab === 'morning' ? 'أذكار الصباح' : 'أذكار المساء';
-
-    var sub;
-    if (full) sub = 'تمّ وِرد ' + (state.tab === 'morning' ? 'الصباح' : 'المساء') + ' — تقبّل الله منك';
-    else if (done === 0) sub = 'ابدأ بذكر واحد، والباقي هيجي معاك';
-    else sub = 'فاضل ' + nums(ar(total - done)) + ' ذكر — كمّل وإنت في الطريق';
-    $('progressSub').textContent = sub;
-
-    $('cntM').innerHTML = nums(ar(doneIn('morning')), '/', ar(DATA.morning.length));
-    $('cntE').innerHTML = nums(ar(doneIn('evening')), '/', ar(DATA.evening.length));
+    $('progressBar').style.width = (pct * 100).toFixed(1) + '%';
+    $('progressPct').textContent = ar(Math.round(pct * 100)) + '٪';
+    $('progressText').innerHTML = 'خلصت ' + nums(ar(done), 'من', ar(total));
   }
 
   function renderHeader() {
     var morning = state.tab === 'morning';
     $('greetWord').textContent = morning ? 'صباح الخير' : 'مساء الخير';
     $('greetIcon').innerHTML = morning
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 3v1.8M12 19.2V21M5.2 5.2l1.3 1.3M17.5 17.5l1.3 1.3M3 12h1.8M19.2 12H21M5.2 18.8l1.3-1.3M17.5 6.5l1.3-1.3"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z"/></svg>';
-    $('hijri').textContent = hijriString(new Date());
-    $('greg').textContent = gregString(new Date());
-    $('heroNote').textContent = state.tab === 'morning'
-      ? 'تُقرأ بعد الفجر إلى شروق الشمس'
-      : 'تُقرأ بعد العصر إلى المغرب';
-    $('footNote').textContent = state.tab === 'morning' ? 'حفظ الله يومك' : 'حفظ الله ليلتك';
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    $('datesLine').textContent = hijriString(new Date()) + ' • ' + gregString(new Date());
     $('themeBtn').innerHTML = state.theme === 'dark'
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
@@ -280,17 +257,21 @@
     if (card) {
       var now = state.counts[id];
       var done = now >= it.repeat;
-      var prog = it.repeat === 1 ? (done ? 1 : 0) : now / it.repeat;
-      card.querySelector('.t-arc').style.strokeDashoffset = CARD_C * (1 - prog);
-      var num = card.querySelector('.num');
-      if (num) num.textContent = ar(it.repeat - now);
-      var btn = card.querySelector('.count');
-      if (btn) { btn.classList.add('pop'); setTimeout(function () { btn.classList.remove('pop'); }, 180); }
+      var btn = card.querySelector('.count-btn');
+      if (btn) {
+        if (done) { btn.innerHTML = CHECK; }
+        else {
+          var num = btn.querySelector('.num');
+          if (num) num.textContent = ar(it.repeat - now);
+        }
+        btn.classList.add('pop');
+        setTimeout(function () { btn.classList.remove('pop'); }, 180);
+      }
       if (done) {
         card.classList.add('is-done');
         var meta = card.querySelector('.card-meta');
-        var more = meta.querySelector('.more');
-        if (more) more.outerHTML = '<span class="done-tag">' + CHECK + 'تم</span>';
+        var hint = meta ? meta.querySelector('.hint') : null;
+        if (hint) hint.outerHTML = '<span class="done-tag">' + CHECK + 'تم</span>';
       }
       renderProgress();
       if (doneIn(state.tab) === items().length) setTimeout(renderList, 380);
@@ -380,7 +361,7 @@
 
   /* ---------- wiring ---------- */
   listEl.addEventListener('click', function (e) {
-    var countBtn = closest(e.target, 'count');
+    var countBtn = closest(e.target, 'count-btn');
     if (countBtn) {
       e.stopPropagation();
       bump(countBtn.getAttribute('data-count'));
@@ -407,6 +388,7 @@
     document.documentElement.setAttribute('data-theme', state.theme);
     save();
     renderHeader();
+    syncChrome();
     haptic();
   });
 
@@ -476,6 +458,7 @@
   document.documentElement.setAttribute('data-theme', state.theme);
   renderAll();
   save();
+  syncChrome();
   var openId = /[?&]open=([a-z0-9]+)/.exec(window.location.search);
   if (openId) setTimeout(function () { openSheet(openId[1]); }, 60);
   document.body.classList.add('ready');

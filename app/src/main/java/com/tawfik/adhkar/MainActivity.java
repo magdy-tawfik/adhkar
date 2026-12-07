@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
@@ -21,9 +23,13 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
-    private static final String HERO = "#0B3B29";
+    private static final String CHROME_LIGHT = "#EEF6F0";
+    private static final String CHROME_LIGHT_NAV = "#F3F7F4";
+    private static final String CHROME_DARK = "#0B1913";
+    private static final String CHROME_DARK_NAV = "#0C1B15";
     private static final String PREFS = "adhkar";
     private static final String STATE_KEY = "state_v1";
+    private static final String PAGE = "file:///android_asset/index.html";
 
     private WebView web;
 
@@ -34,12 +40,11 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             Window w = getWindow();
             w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            w.setStatusBarColor(Color.parseColor(HERO));
-            w.setNavigationBarColor(Color.parseColor(HERO));
         }
+        applyChrome(false);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor(HERO));
+        web.setBackgroundColor(Color.parseColor(CHROME_LIGHT));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -72,7 +77,52 @@ public class MainActivity extends Activity {
         });
 
         setContentView(web);
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl(pageUrl(getIntent()));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (web != null) {
+            web.loadUrl(pageUrl(intent));
+        }
+    }
+
+    /** The page accepts ?tab=, ?t=, ?open= and ?count= for quick navigation. */
+    private String pageUrl(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        String query = data == null ? null : data.getQuery();
+        if (query == null || query.length() == 0) {
+            return PAGE;
+        }
+        return PAGE + "?" + query;
+    }
+
+    /** Keeps the system bars in step with the page theme. */
+    private void applyChrome(boolean dark) {
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            w.setStatusBarColor(Color.parseColor(dark ? CHROME_DARK : CHROME_LIGHT));
+            w.setNavigationBarColor(Color.parseColor(dark ? CHROME_DARK_NAV : CHROME_LIGHT_NAV));
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            View dv = w.getDecorView();
+            int flags = dv.getSystemUiVisibility();
+            if (dark) {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            } else {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (dark) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                } else {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+            }
+            dv.setSystemUiVisibility(flags);
+        }
     }
 
     private class Bridge {
@@ -84,6 +134,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveState(String json) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(STATE_KEY, json).apply();
+        }
+
+        @JavascriptInterface
+        public void setTheme(final String theme) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    applyChrome("dark".equals(theme));
+                }
+            });
         }
 
         @JavascriptInterface
