@@ -49,15 +49,7 @@ fx() { python3 -c "print(int($W*$1))"; }
 fy() { python3 -c "print(int($H*$1))"; }
 
 # position of the open sheet's primary button, found from the live screen
-action_xy() { python3 ci/tapbtn.py; }
-
-# if the sheet is not open, tap the first card to open it
-ensure_sheet() {
-  if [ -z "$(action_xy)" ]; then
-    adb shell input tap "$(fx 0.5)" "$(fy 0.445)"
-    sleep 3
-  fi
-}
+action_xy() { python3 ci/tapbtn.py 2>>shots/probe.log; }
 
 # ---------- 1. the list ----------
 launch "" 1
@@ -65,7 +57,6 @@ shot 01_list
 
 # ---------- 2. an open card: text, virtue ----------
 launch m7 1
-ensure_sheet
 shot 02_details
 
 # ---------- 3. counting inside the card ----------
@@ -85,7 +76,6 @@ back
 # ---------- 4. today's progress ----------
 count_dhikr() {
   launch "$1" 1
-  ensure_sheet
   local xy
   xy=$(action_xy)
   echo "counting $1 x$2 at ${xy}"
