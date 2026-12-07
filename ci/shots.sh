@@ -23,19 +23,22 @@ APK=$(ls apk/*.apk | head -1)
 adb install -r "$APK"
 adb shell pm list packages | grep -i adhkar
 
-adb shell am start -n $PKG/.MainActivity
+launch() { adb shell am start -n $PKG/.MainActivity > /dev/null 2>&1 || true; }
+focused() { adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; }
+
+# never send BACK here: it can close the app while it is still starting
 wait_app() {
-  for i in $(seq 1 25); do
-    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; then
-      return 0
-    fi
-    adb shell input keyevent KEYCODE_BACK || true
+  for i in $(seq 1 40); do
+    if focused; then return 0; fi
     sleep 2
+    if [ "$i" -eq 15 ]; then launch; fi
   done
   return 1
 }
+
+launch
 wait_app
-sleep 12
+sleep 10
 shot 00_warmup
 
 # real screen size from the PNG header
@@ -50,7 +53,7 @@ PY
 echo "screen ${W}x${H}" >> shots/device.txt
 tap() { adb shell input tap "$1" "$2"; sleep 1; }
 # a dialog can steal the next tap; re-assert our activity before each step
-ensure() { adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG" || wait_app; }
+ensure() { if ! focused; then launch; sleep 8; fi; }
 fx() { python3 -c "print(int($W*$1))"; }
 fy() { python3 -c "print(int($H*$1))"; }
 
