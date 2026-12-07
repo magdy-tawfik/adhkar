@@ -89,14 +89,33 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** The page accepts ?tab=, ?t=, ?open= and ?count= for quick navigation. */
+    /** The page accepts ?tab=, ?t= and ?open= for quick navigation. */
     private String pageUrl(Intent intent) {
-        Uri data = intent == null ? null : intent.getData();
-        String query = data == null ? null : data.getQuery();
-        if (query == null || query.length() == 0) {
+        if (intent == null) {
             return PAGE;
         }
-        return PAGE + "?" + query;
+        StringBuilder q = new StringBuilder();
+        String open = intent.getStringExtra("open");
+        if (open != null && open.length() > 0) {
+            q.append("open=").append(open);
+        }
+        int tab = intent.getIntExtra("tab", 0);
+        if (tab == 1 || tab == 2) {
+            if (q.length() > 0) q.append('&');
+            q.append("tab=").append(tab == 1 ? "morning" : "evening");
+        }
+        int theme = intent.getIntExtra("theme", 0);
+        if (theme == 1 || theme == 2) {
+            if (q.length() > 0) q.append('&');
+            q.append("t=").append(theme == 1 ? "light" : "dark");
+        }
+        Uri data = intent.getData();
+        String query = data == null ? null : data.getQuery();
+        if (query != null && query.length() > 0) {
+            if (q.length() > 0) q.append('&');
+            q.append(query);
+        }
+        return q.length() == 0 ? PAGE : PAGE + "?" + q;
     }
 
     /** Keeps the system bars in step with the page theme. */

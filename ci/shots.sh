@@ -24,50 +24,68 @@ adb shell pm list packages | grep -i adhkar
 
 focused() { adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; }
 
-# start the app with an optional page query (?tab= ?t= ?open=)
-open_app() {
+# launch [open-id] [tab 1=morning 2=evening] [theme 1=light 2=dark]
+launch() {
   adb shell am force-stop $PKG
   sleep 1
-  if [ -n "$1" ]; then
-    adb shell am start -n $PKG/.MainActivity -d "'adhkar://start?$1'" > /dev/null 2>&1 || true
-  else
-    adb shell am start -n $PKG/.MainActivity > /dev/null 2>&1 || true
-  fi
+  local A="-n $PKG/.MainActivity"
+  if [ -n "$1" ]; then A="$A --es open $1"; fi
+  if [ -n "$2" ]; then A="$A --ei tab $2"; fi
+  if [ -n "$3" ]; then A="$A --ei theme $3"; fi
+  adb shell am start $A > /dev/null 2>&1 || true
   for i in $(seq 1 25); do
     if focused; then break; fi
     sleep 1
   done
-  sleep 7
+  sleep 6
 }
+
+back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
+
+# screen size in pixels
+read -r W H < <(adb shell wm size | sed 's/.*: //; s/x/ /')
+echo "screen ${W}x${H}" >> shots/device.txt
+fx() { python3 -c "print(int($W*$1))"; }
+fy() { python3 -c "print(int($H*$1))"; }
 
 # position of the open sheet's primary button, found from the live screen
 action_xy() { python3 ci/tapbtn.py; }
 
-back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
+# if the sheet is not open, tap the first card to open it
+ensure_sheet() {
+  if [ -z "$(action_xy)" ]; then
+    adb shell input tap "$(fx 0.5)" "$(fy 0.445)"
+    sleep 3
+  fi
+}
 
 # ---------- 1. the list ----------
-open_app
+launch "" 1
 shot 01_list
 
-# ---------- 2. an open card (details + virtue) ----------
-open_app "open=m7"
+# ---------- 2. an open card: text, virtue ----------
+launch m7 1
+ensure_sheet
 shot 02_details
 
-# ---------- 3. counting inside the card (السبحة) ----------
+# ---------- 3. counting inside the card ----------
 XY=$(action_xy)
 echo "action button at ${XY}"
 if [ -n "$XY" ]; then
-  for i in 1 2 3; do adb shell input tap $XY; sleep 1; done
-  sleep 1
-  shot 03_counting
-  for i in 1 2 3 4; do adb shell input tap $XY; sleep 1; done
-  sleep 1
+  adb shell input tap $XY; sleep 1
+  adb shell input tap $XY; sleep 2
+fi
+shot 03_counting
+if [ -n "$XY" ]; then
+  adb shell input tap $XY; sleep 1
+  adb shell input tap $XY; sleep 1
 fi
 back
 
-# ---------- 4. today's progress after a few adhkar ----------
+# ---------- 4. today's progress ----------
 count_dhikr() {
-  open_app "open=$1"
+  launch "$1" 1
+  ensure_sheet
   local xy
   xy=$(action_xy)
   echo "counting $1 x$2 at ${xy}"
@@ -78,26 +96,25 @@ count_dhikr() {
   back
 }
 count_dhikr m1 1
+count_dhikr m3 3
 count_dhikr m5 1
 count_dhikr m6 1
-count_dhikr m3 3
-count_dhikr m4 3
-open_app
+launch "" 1
 shot 04_progress
 
-# ---------- 5. a completed card with its check mark ----------
-adb shell input swipe 540 1700 540 700 320
+# ---------- 5. scrolled list ----------
+adb shell input swipe "$(fx 0.5)" "$(fy 0.75)" "$(fx 0.5)" "$(fy 0.3)" 350
 sleep 2
+adb shell input swipe "$(fx 0.5)" "$(fy 0.75)" "$(fx 0.5)" "$(fy 0.4)" 350
+sleep 3
 shot 05_scrolled
-adb shell input swipe 540 700 540 1700 320
-sleep 2
 
 # ---------- 6. dark mode ----------
-open_app "t=dark"
+launch "" 1 2
 shot 06_dark
 
 # ---------- 7. evening adhkar ----------
-open_app "tab=evening&t=light"
+launch "" 2 1
 shot 07_evening
 
 adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus >> shots/device.txt
